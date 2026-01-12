@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>最強王図鑑バトル</title>
+    <title>最強王図鑑バトル - 拡張版</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=DotGothic16&display=swap');
@@ -32,7 +32,7 @@
             box-shadow: 0 0 50px rgba(0,0,0,0.5);
         }
 
-        /* フィールド背景 */
+        /* Field Background */
         .field-bg {
             position: absolute;
             inset: 0;
@@ -52,7 +52,7 @@
             border-top: 1px solid rgba(255,255,255,0.1);
         }
 
-        /* 天候オーバーレイ */
+        /* Weather Overlay */
         #weather-overlay {
             position: absolute;
             inset: 0;
@@ -61,7 +61,7 @@
             transition: all 1s ease;
         }
 
-        /* HPバー */
+        /* HP Bar */
         .hp-bar-bg {
             width: 100%;
             height: 10px;
@@ -79,7 +79,7 @@
         .hp-bar-fill.warning { background: linear-gradient(90deg, #eab308, #fde047); }
         .hp-bar-fill.danger { background: linear-gradient(90deg, #ef4444, #f87171); }
 
-        /* ステータスウィンドウ (Glassmorphism) */
+        /* Status Window */
         .status-window {
             background: rgba(255, 255, 255, 0.85);
             backdrop-filter: blur(8px);
@@ -91,7 +91,7 @@
             z-index: 40;
         }
 
-        /* ログ */
+        /* Log */
         .log-box {
             height: 90px;
             background-color: rgba(15, 23, 42, 0.9);
@@ -106,7 +106,7 @@
             box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
         }
 
-        /* キャラクター */
+        /* Monsters */
         .monster {
             position: absolute;
             font-size: 90px;
@@ -117,7 +117,7 @@
         .enemy-pos { top: 22%; right: 12%; }
         .player-pos { bottom: 12%; left: 12%; }
 
-        /* アクションボタン */
+        /* Buttons */
         .action-button {
             border: 1px solid rgba(255,255,255,0.1);
             transition: all 0.2s;
@@ -147,7 +147,6 @@
             border: 1px solid rgba(234,179,8,0.5);
         }
 
-        /* 画面共通 */
         .screen {
             position: absolute;
             inset: 0;
@@ -159,7 +158,6 @@
         }
         .hidden-screen { display: none !important; }
 
-        /* アニメーション */
         .shake { animation: shake 0.4s ease-in-out; }
         @keyframes shake {
             0%, 100% { transform: translateX(0); }
@@ -224,6 +222,27 @@
             z-index: 1;
             pointer-events: none;
         }
+
+        /* Modal for confirm */
+        .modal-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 200;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal-content {
+            background: #1e293b;
+            border: 2px solid #334155;
+            padding: 24px;
+            border-radius: 20px;
+            text-align: center;
+            width: 100%;
+            max-width: 300px;
+        }
     </style>
 </head>
 <body>
@@ -233,7 +252,18 @@
     <div id="event-overlay" class="absolute inset-0 flex items-center justify-center z-[80] pointer-events-none text-4xl font-extrabold text-white text-shadow-lg text-center px-4 hidden"></div>
     <button id="sound-toggle" onclick="toggleSound()">🔇</button>
 
-    <!-- 1. 難易度選択画面 -->
+    <!-- Confirm Modal -->
+    <div id="quit-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <p class="text-white mb-6 text-lg font-bold">タイトルに戻りますか？<br><span class="text-xs text-rose-400 font-normal">※進行度は失われます</span></p>
+            <div class="flex gap-4">
+                <button onclick="closeQuitModal()" class="flex-1 py-3 bg-slate-700 text-white rounded-xl font-bold">いいえ</button>
+                <button onclick="backToTitle()" class="flex-1 py-3 bg-rose-600 text-white rounded-xl font-bold">はい</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. Difficulty Screen -->
     <div id="difficulty-screen" class="screen">
         <h2 class="text-4xl font-black mb-12 text-white text-center mt-12 tracking-wider">最強王 BATTLE</h2>
         <div class="flex flex-col gap-2 w-full max-w-sm mx-auto">
@@ -252,7 +282,7 @@
         </div>
     </div>
 
-    <!-- 2. キャラ選択画面 -->
+    <!-- 2. Character Selection -->
     <div id="selection-screen" class="screen hidden-screen">
         <div class="flex justify-between items-center mb-6 sticky top-0 bg-slate-900/80 backdrop-blur-md py-2 z-10 rounded-b-xl px-2">
             <h2 class="text-xl font-bold text-white">パートナー選択</h2>
@@ -261,9 +291,13 @@
         <div id="selection-grid" class="space-y-4 pb-12"></div>
     </div>
 
-    <!-- 3. バトル画面 -->
+    <!-- 3. Battle Screen -->
     <div id="battle-screen" class="flex-grow relative overflow-hidden hidden-screen">
-        <div id="tournament-info" class="absolute top-4 left-4 bg-white/10 backdrop-blur-md border border-white/20 text-white px-4 py-1.5 font-bold text-xs z-50 rounded-full">1 / 7 回戦</div>
+        <div class="absolute top-4 left-4 flex gap-2 z-50">
+            <div id="tournament-info" class="bg-white/10 backdrop-blur-md border border-white/20 text-white px-4 py-1.5 font-bold text-xs rounded-full">1 / 7 回戦</div>
+            <button onclick="showQuitModal()" class="bg-rose-900/40 backdrop-blur-md border border-rose-500/30 text-rose-200 px-4 py-1.5 font-bold text-xs rounded-full">リタイア</button>
+        </div>
+        
         <div id="weather-overlay"></div>
         <div id="weather-banner" class="weather-banner"></div>
         <div class="vs-badge">VS</div>
@@ -273,7 +307,7 @@
             <div class="player-field"></div>
         </div>
 
-        <!-- 敵ステータス -->
+        <!-- Enemy Status -->
         <div class="absolute top-16 left-6 status-window">
             <div class="flex justify-between items-center mb-2">
                 <span id="enemy-name-display" class="font-bold text-slate-900 text-sm"></span>
@@ -286,7 +320,7 @@
             </div>
         </div>
         
-        <!-- 味方ステータス -->
+        <!-- Player Status -->
         <div class="absolute bottom-12 right-6 status-window">
             <div class="flex justify-between items-center mb-2">
                 <span id="player-name-display" class="font-bold text-slate-900 text-sm"></span>
@@ -303,7 +337,7 @@
         <div id="player-sprite" class="monster player-pos"></div>
     </div>
 
-    <!-- 4. 操作パネル -->
+    <!-- 4. UI Panel -->
     <div id="ui-box" class="h-[42%] bg-slate-900 border-t border-white/10 p-4 flex flex-col z-50 hidden-screen">
         <div id="log" class="log-box"></div>
         <div id="controls" class="grid grid-cols-2 gap-3 overflow-y-auto"></div>
@@ -314,9 +348,9 @@
 </div>
 
 <script>
-    // --- 音響システム ---
+    // --- Audio System ---
     const sound = {
-        ctx: null, isMuted: true, bgmNode: null,
+        ctx: null, isMuted: true, bgmNode: null, bgmType: null,
         init() { 
             if (this.ctx) return;
             this.ctx = new (window.AudioContext || window.webkitAudioContext)(); 
@@ -329,7 +363,7 @@
                 this.isMuted = false;
                 if(this.ctx.state === 'suspended') this.ctx.resume();
                 document.getElementById('sound-toggle').textContent = '🔊';
-                this.playContextualBgm();
+                if (!this.bgmNode && this.bgmType) this.playBgm(this.bgmType);
             } else {
                 this.isMuted = true;
                 if(this.ctx) this.ctx.suspend();
@@ -337,7 +371,7 @@
             }
         },
         playContextualBgm() {
-            if (player && enemy) {
+            if (player && enemy && round < opponents.length) {
                 this.playBgm('battle');
             } else if (document.getElementById('selection-screen').offsetParent !== null) {
                 this.playBgm('select');
@@ -364,33 +398,48 @@
             }
         },
         playBgm(type) {
-            if (this.isMuted || !this.ctx) return;
-            if (this.bgmNode) { this.bgmNode.stop(); this.bgmNode = null; }
+            if (this.isMuted || !this.ctx) {
+                this.bgmType = type;
+                return;
+            }
+            if (this.bgmNode) {
+                this.bgmNode.onended = null;
+                this.bgmNode.stop();
+                this.bgmNode = null;
+            }
+            this.bgmType = type;
             const t = this.ctx.currentTime;
             const osc = this.ctx.createOscillator();
             const g = this.ctx.createGain();
             osc.connect(g); g.connect(this.ctx.destination);
             
+            let duration = 0;
             if (type === 'battle') {
                 g.gain.setValueAtTime(0.02, t);
                 osc.type = 'triangle';
                 const notes = [110, 110, 123, 110, 130, 110, 146, 110];
                 let now = t;
-                for(let i=0; i<64; i++) {
+                for(let i=0; i<32; i++) {
                     osc.frequency.setValueAtTime(notes[i % notes.length], now);
                     now += 0.2;
                 }
-                osc.start(t); this.bgmNode = osc;
+                duration = 32 * 0.2;
+                osc.start(t); osc.stop(t + duration);
+                this.bgmNode = osc;
+                osc.onended = () => { if(this.bgmType === 'battle') this.playBgm('battle'); };
             } else if (type === 'select') {
                 g.gain.setValueAtTime(0.015, t);
                 osc.type = 'sine';
                 const notes = [440, 493, 523, 587];
                 let now = t;
-                for(let i=0; i<64; i++) {
+                for(let i=0; i<8; i++) {
                     osc.frequency.setValueAtTime(notes[i % notes.length], now);
                     now += 1.0;
                 }
-                osc.start(t); this.bgmNode = osc;
+                duration = 8 * 1.0;
+                osc.start(t); osc.stop(t + duration);
+                this.bgmNode = osc;
+                osc.onended = () => { if(this.bgmType === 'select') this.playBgm('select'); };
             } else if (type === 'win') {
                 g.gain.setValueAtTime(0.05, t);
                 osc.type = 'square';
@@ -401,6 +450,7 @@
                     now += 0.15;
                 });
                 osc.start(t); osc.stop(now);
+                this.bgmNode = osc;
             } else if (type === 'fanfare') {
                 g.gain.setValueAtTime(0.1, t);
                 osc.type = 'sawtooth';
@@ -411,10 +461,15 @@
                     now += (i === fNotes.length - 1) ? 1.0 : 0.2;
                 });
                 osc.start(t); osc.stop(now);
+                this.bgmNode = osc;
             }
         }
     };
+    
     function toggleSound() { sound.toggleMute(); }
+    function showQuitModal() { document.getElementById('quit-modal').classList.remove('hidden'); }
+    function closeQuitModal() { document.getElementById('quit-modal').classList.add('hidden'); }
+    function backToTitle() { location.reload(); }
 
     const DAMAGE_FACTOR = 0.6;
     const weatherList = [
@@ -464,8 +519,6 @@
         sound.playBgm('select');
         initSelection();
     }
-
-    function backToTitle() { location.reload(); }
 
     function addLog(msg, color = 'text-slate-200') {
         const log = document.getElementById('log');
@@ -623,7 +676,6 @@
         m.currentPP--;
         updateControls();
 
-        // 3ターンごとのイベント
         if (turnCount % 3 === 0) {
             await triggerRandomEvent();
         }
@@ -640,10 +692,20 @@
             addLog(`${player.name} は倒れた...`, 'text-rose-500');
             document.getElementById('controls').classList.add('hidden');
             document.getElementById('restart-ctrl').classList.remove('hidden');
+            sound.bgmType = null; // Stop BGM on defeat
         } else if (enemy.hp <= 0) {
             addLog(`${enemy.name} を突破した！`, 'text-emerald-400');
             sound.playBgm('win');
             enemy.spriteImg.style.opacity = 0;
+            
+            // Check for Round 3 Completion (index 2)
+            if (round === 2) {
+                await new Promise(r => setTimeout(r, 800));
+                addLog(`【3回戦突破ボーナス】全PPが回復した！`, 'text-sky-400 font-bold');
+                player.moveSet.forEach(move => move.currentPP = move.pp);
+                sound.playSe('heal');
+            }
+
             round++;
             await new Promise(r => setTimeout(r, 2000));
             if (round < opponents.length) {
@@ -672,12 +734,15 @@
             sound.playSe('attack');
         }
 
-        atk.spriteImg.classList.add(role === 'player' ? 'attack-bounce-player' : 'attack-bounce-enemy');
-        await new Promise(r => setTimeout(r, 400));
-        atk.spriteImg.classList.remove(role === 'player' ? 'attack-bounce-player' : 'attack-bounce-enemy');
+        atk.spriteImg.style.transform = role === 'player' ? 'translate(20px, -20px)' : 'translate(-20px, 20px)';
+        await new Promise(r => setTimeout(r, 150));
+        atk.spriteImg.style.transform = '';
 
         const effectiveAccuracy = move.accuracy - eventModifiers.accPenalty;
-        if (Math.random() * 100 > effectiveAccuracy) { addLog("▶ しかし、攻撃ははずれた！", 'text-slate-400'); return; }
+        if (Math.random() * 100 > effectiveAccuracy) { 
+            addLog("▶ しかし、攻撃ははずれた！", 'text-slate-400'); 
+            return; 
+        }
 
         let baseDmg = (move.power * (atk.atk / def.def)) * DAMAGE_FACTOR;
         let weatherMod = (atk.type === currentWeather.bonus) ? 1.3 : (atk.type === currentWeather.penalty ? 0.7 : 1.0);
