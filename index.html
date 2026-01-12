@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>最強王図鑑バトル - トーナメント</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DotGothic16&display=swap');
+        
+        body {
+            font-family: 'DotGothic16', sans-serif;
+            background-color: #1a1a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .battle-container {
+            width: 95vw;
+            max-width: 800px;
+            height: 95vh;
+            max-height: 750px;
+            background: #2a2a2a;
+            border: 10px solid #444;
+            position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .field-bg {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            transition: background 1s ease;
+        }
+        
+        #weather-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            opacity: 0.3;
+            transition: all 1s ease;
+        }
+
+        .enemy-field {
+            flex: 1;
+            background: linear-gradient(135deg, #451a1a 0%, #2a2a2a 100%);
+            border-bottom: 4px solid #555;
+        }
+        .player-field {
+            flex: 1;
+            background: linear-gradient(135deg, #2a2a2a 0%, #1a2a45 100%);
+        }
+
+        .hp-bar-bg {
+            width: 100%;
+            height: 14px;
+            background-color: #333;
+            border-radius: 7px;
+            border: 2px solid #666;
+            overflow: hidden;
+        }
+
+        .hp-bar-fill {
+            height: 100%;
+            background-color: #22c55e;
+            transition: width 0.6s ease-out;
+        }
+
+        .hp-bar-fill.warning { background-color: #eab308; }
+        .hp-bar-fill.danger { background-color: #ef4444; }
+
+        .log-box {
+            height: 100px;
+            background-color: #ffffff;
+            color: #000;
+            border: 4px solid #555;
+            padding: 8px 12px;
+            overflow-y: auto;
+            font-size: 16px;
+            font-weight: bold;
+            line-height: 1.4;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        .monster {
+            position: absolute;
+            width: 180px;
+            height: 180px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 110px;
+            transition: all 0.3s;
+            z-index: 5;
+            filter: drop-shadow(0 10px 10px rgba(0,0,0,0.5));
+        }
+
+        .enemy-pos { top: 10%; right: 10%; }
+        .player-pos { bottom: 15%; left: 10%; }
+
+        .status-window {
+            background: rgba(255, 255, 255, 0.9);
+            border: 4px solid #333;
+            border-radius: 12px;
+            padding: 8px;
+            width: 220px;
+            box-shadow: 4px 4px 0 rgba(0,0,0,0.2);
+        }
+
+        .action-button {
+            border-bottom: 4px solid #999;
+            transition: all 0.1s;
+            min-height: 85px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 8px;
+        }
+        .action-button:active:not(:disabled) {
+            border-bottom-width: 0;
+            transform: translateY(4px);
+        }
+        .action-button:disabled {
+            background-color: #ccc !important;
+            color: #777 !important;
+            border-color: #999 !important;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .special-move-btn {
+            background-color: #fef08a;
+            border-color: #eab308;
+            color: #854d0e;
+        }
+
+        #selection-screen {
+            position: absolute;
+            inset: 0;
+            background-color: #222;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .char-card {
+            background: #333;
+            border: 4px solid #555;
+            border-radius: 15px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .char-card:hover {
+            border-color: #fbbf24;
+            transform: translateY(-5px);
+        }
+
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-15px); }
+            40% { transform: translateX(15px); }
+            60% { transform: translateX(-15px); }
+            80% { transform: translateX(15px); }
+        }
+
+        .attack-bounce-player { animation: bounce-p 0.5s; }
+        @keyframes bounce-p {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(60px, -30px); }
+        }
+
+        .attack-bounce-enemy { animation: bounce-e 0.5s; }
+        @keyframes bounce-e {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(-60px, 30px); }
+        }
+        
+        .weather-banner {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 4px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 14px;
+            color: white;
+            z-index: 40;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .tournament-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: #000;
+            color: #ffd700;
+            padding: 5px 15px;
+            border: 2px solid #ffd700;
+            border-radius: 5px;
+            font-size: 12px;
+            z-index: 40;
+        }
+
+        /* 音量ボタン */
+        #sound-toggle {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 100;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            border: 1px solid #777;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 18px;
+        }
+        
+        .item-icon {
+            font-size: 14px;
+            margin-right: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="battle-container">
+    <button id="sound-toggle" onclick="toggleSound()">🔇</button>
+
+    <div id="selection-screen">
+        <h2 class="text-2xl font-bold mb-4 text-white text-center">さいきょう王トーナメント！<br><span class="text-sm font-normal">好きなキャラを選んで全員を倒せ！</span></h2>
+        <div id="selection-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-3xl overflow-y-auto max-h-[600px] p-2"></div>
+    </div>
+
+    <div id="battle-screen" class="flex-grow relative overflow-hidden" style="display: none;">
+        <div id="tournament-info" class="tournament-badge">第1回戦</div>
+        <div id="weather-overlay"></div>
+        <div id="weather-banner" class="weather-banner"></div>
+        
+        <div class="field-bg">
+            <div id="enemy-field" class="enemy-field"></div>
+            <div id="player-field" class="player-field"></div>
+        </div>
+
+        <div class="absolute top-12 left-6 status-window z-20 text-black">
+            <div class="flex justify-between items-center mb-1">
+                <span id="enemy-name-display" class="font-bold">？？？</span>
+                <span id="enemy-type-display" class="text-[10px] bg-red-600 text-white px-2 rounded-full">タイプ</span>
+            </div>
+            <div class="hp-bar-bg">
+                <div id="enemy-hp-bar" class="hp-bar-fill" style="width: 100%;"></div>
+            </div>
+            <div class="flex justify-between mt-1">
+                <span id="enemy-item-display" class="text-[10px] text-purple-700 font-bold"></span>
+                <span class="text-[10px] font-bold" id="enemy-hp-text">100 / 100</span>
+            </div>
+        </div>
+        
+        <div class="absolute bottom-28 right-6 status-window z-20 text-black">
+            <div class="flex justify-between items-center mb-1">
+                <span id="player-name-display" class="font-bold">？？？</span>
+                <span id="player-type-display" class="text-[10px] bg-blue-600 text-white px-2 rounded-full">タイプ</span>
+            </div>
+            <div class="hp-bar-bg">
+                <div id="player-hp-bar" class="hp-bar-fill" style="width: 100%;"></div>
+            </div>
+            <div class="flex justify-between mt-1">
+                <span id="player-item-display" class="text-[10px] text-purple-700 font-bold"></span>
+                <div class="text-right text-[10px] font-bold" id="player-hp-text">100 / 100</div>
+            </div>
+        </div>
+
+        <div id="enemy-sprite" class="monster enemy-pos">👾</div>
+        <div id="player-sprite" class="monster player-pos">❓</div>
+    </div>
+
+    <div id="ui-box" class="h-[50%] bg-slate-700 border-t-8 border-slate-900 p-3 flex flex-col z-30" style="display: none;">
+        <div id="log" class="log-box"></div>
+        
+        <div id="controls-wrapper" class="flex-grow overflow-y-auto">
+            <div id="controls" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        
+        <div id="restart-ctrl" class="hidden mt-2">
+            <button onclick="location.reload()" id="restart-btn" class="w-full h-14 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-xl shadow-xl transition-all">
+                もういちど たたかう！
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Sound Manager (Web Audio API) ---
+    class SoundManager {
+        constructor() {
+            this.ctx = null;
+            this.isMuted = true;
+            this.bgmOscillators = [];
+            this.isPlayingBgm = false;
+        }
+
+        init() {
+            if (!this.ctx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+            this.isMuted = false;
+            document.getElementById('sound-toggle').textContent = '🔊';
+        }
+
+        toggleMute() {
+            if (this.isMuted) {
+                this.init();
+            } else {
+                this.isMuted = true;
+                this.stopBgm();
+                document.getElementById('sound-toggle').textContent = '🔇';
+            }
+        }
+
+        playSe(type) {
+            if (this.isMuted || !this.ctx) return;
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            if (type === 'select') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(800, t);
+                osc.frequency.exponentialRampToValueAtTime(1200, t + 0.1);
+                gain.gain.setValueAtTime(0.1, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+                osc.start(t);
+                osc.stop(t + 0.1);
+            } else if (type === 'attack') {
+                // ノイズ風の音
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, t);
+                osc.frequency.exponentialRampToValueAtTime(50, t + 0.2);
+                gain.gain.setValueAtTime(0.2, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
+                osc.start(t);
+                osc.stop(t + 0.2);
+            } else if (type === 'damage') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(100, t);
+                osc.frequency.linearRampToValueAtTime(50, t + 0.3);
+                gain.gain.setValueAtTime(0.3, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
+                osc.start(t);
+                osc.stop(t + 0.3);
+            } else if (type === 'win') {
+                osc.type = 'triangle';
+                // 勝利ファンファーレ（簡易）
+                [523, 659, 784, 1046].forEach((freq, i) => {
+                    const o = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    o.connect(g);
+                    g.connect(this.ctx.destination);
+                    o.type = 'triangle';
+                    o.frequency.value = freq;
+                    g.gain.setValueAtTime(0.1, t + i * 0.1);
+                    g.gain.linearRampToValueAtTime(0, t + i * 0.1 + 0.4);
+                    o.start(t + i * 0.1);
+                    o.stop(t + i * 0.1 + 0.4);
+                });
+            } else if (type === 'heal') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, t);
+                osc.frequency.linearRampToValueAtTime(880, t + 0.4);
+                gain.gain.setValueAtTime(0.1, t);
+                gain.gain.linearRampToValueAtTime(0, t + 0.4);
+                osc.start(t);
+                osc.stop(t + 0.4);
+            } else if (type === 'special') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, t);
+                osc.frequency.linearRampToValueAtTime(800, t + 0.5);
+                // LFOでビブラート
+                const lfo = this.ctx.createOscillator();
+                lfo.frequency.value = 20;
+                const lfoGain = this.ctx.createGain();
+                lfoGain.gain.value = 50;
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+                lfo.start(t);
+                lfo.stop(t + 0.8);
+
+                gain.gain.setValueAtTime(0.2, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.8);
+                osc.start(t);
+                osc.stop(t + 0.8);
+            }
+        }
+
+        playBgm() {
+            if (this.isMuted || !this.ctx || this.isPlayingBgm) return;
+            this.isPlayingBgm = true;
+            
+            // 簡易的なループシーケンス
+            const tempo = 0.25; // 16分音符の長さ
+            let noteIndex = 0;
+            
+            const bassLine = [110, 0, 110, 0, 130, 0, 110, 0]; // A2ベース
+            
+            const loop = () => {
+                if (!this.isPlayingBgm) return;
+                const t = this.ctx.currentTime;
+                
+                // Bass
+                const freq = bassLine[noteIndex % bassLine.length];
+                if (freq > 0) {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square'; // レトロ感
+                    osc.frequency.value = freq;
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    gain.gain.setValueAtTime(0.05, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+                    osc.start(t);
+                    osc.stop(t + 0.2);
+                }
+
+                // Drum (Noise) - 4拍に1回
+                if (noteIndex % 4 === 0) {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(80, t);
+                    osc.frequency.exponentialRampToValueAtTime(10, t + 0.1);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    gain.gain.setValueAtTime(0.2, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+                    osc.start(t);
+                    osc.stop(t + 0.1);
+                }
+
+                noteIndex++;
+                setTimeout(loop, tempo * 1000);
+            };
+            loop();
+        }
+
+        stopBgm() {
+            this.isPlayingBgm = false;
+        }
+    }
+
+    const sound = new SoundManager();
+    function toggleSound() { sound.toggleMute(); }
+
+    // --- Game Logic ---
+    let player, enemy, currentWeather;
+    let isBusy = false;
+    let tournamentOpponents = [];
+    let currentRound = 0;
+
+    const weatherList = [
+        { id: 'normal', name: '晴れ', color: 'bg-orange-500', overlay: 'transparent', bonus: 'ドラゴン', penalty: '水中', desc: 'ドラゴンの威力が上がり、水中の威力が下がる。' },
+        { id: 'rain', name: '大雨', color: 'bg-blue-600', overlay: 'rgba(0, 50, 200, 0.2)', bonus: '水中', penalty: '昆虫', desc: '水中の威力が上がり、昆虫の威力が下がる。' },
+        { id: 'sandstorm', name: '砂嵐', color: 'bg-yellow-700', overlay: 'rgba(150, 100, 0, 0.3)', bonus: '恐竜', penalty: '英雄', desc: '恐竜の威力が上がり、英雄の威力が下がる。' },
+        { id: 'fog', name: '深い霧', color: 'bg-gray-400', overlay: 'rgba(255, 255, 255, 0.2)', bonus: '絶滅動物', penalty: 'ドラゴン', desc: '絶滅動物の威力が上がり、ドラゴンの威力が下がる。' }
+    ];
+
+    const items = {
+        potion: { name: "かいふくの薬", icon: "💊", desc: "HPが30%以下で自動発動。HPを80回復。", effect: (user) => {
+            if (user.hp / user.maxHp <= 0.3) {
+                const heal = 80;
+                user.hp = Math.min(user.maxHp, user.hp + heal);
+                addLog(`【アイテム発動】${user.name}は 薬を使った！ HPが${heal}回復！`, false, 'heal');
+                return true; // Used
+            }
+            return false;
+        }},
+        charm: { name: "ちからの護符", icon: "🧿", desc: "攻撃時、たまに攻撃力がアップする。", effect: (user) => {
+            if (Math.random() < 0.2) { // 20%
+                user.atkMod += 0.3;
+                addLog(`【アイテム発動】${user.name}の 護符が光る！ 攻撃力が上がった！`, false, 'heal');
+                return false; // Not consumed (passive)
+            }
+            return false;
+        }},
+        revive: { name: "きあいのハチマキ", icon: "🎗️", desc: "HPが0になる時、一度だけHP1で耐える。", effect: (user) => {
+            // Special logic handled in damage calculation
+            return true; 
+        }}
+    };
+
+    const typeChart = {
+        "ドラゴン": { "恐竜": 1.5, "動物": 0.8 },
+        "水中": { "恐竜": 1.5, "動物": 1.5, "ドラゴン": 1.2 },
+        "恐竜": { "動物": 1.5, "昆虫": 1.5, "水中": 0.8 },
+        "英雄": { "ドラゴン": 1.5, "水中": 1.2 },
+        "昆虫": { "英雄": 1.2, "動物": 0.8 },
+        "動物": { "昆虫": 1.5, "恐竜": 0.8 },
+        "絶滅動物": { "動物": 1.5, "英雄": 1.2, "水中": 1.5 }
+    };
+
+    const mastersData = [
+        { id: 'dragon', name: "龍（りゅう）", type: "ドラゴン", sprite: "🐉", hp: 150, atk: 22, moves: [2, 6, 1], special: 8, item: 'potion', desc: "攻守のバランスが良い伝説の生き物。" },
+        { id: 'mosa', name: "モササウルス", type: "水中", sprite: "🐊", hp: 160, atk: 21, moves: [5, 1, 0], special: 11, item: 'charm', desc: "海の絶対王者。高いHPと強力なアゴを持つ。" },
+        { id: 'trex', name: "Ｔレックス", type: "恐竜", sprite: "🦖", hp: 140, atk: 23, moves: [1, 4, 3], special: 10, item: 'revive', desc: "最強の肉食恐竜。攻撃力が高い。" },
+        { id: 'shark', name: "ホホジロザメ", type: "水中", sprite: "🦈", hp: 130, atk: 24, moves: [1, 5, 0], special: 11, item: 'potion', desc: "海のハンター。瞬発力がある。" },
+        { id: 'achilles', name: "アキレウス", type: "英雄", sprite: "🛡️", hp: 125, atk: 21, moves: [0, 4, 6], special: 12, item: 'charm', desc: "伝説の英雄。素早く、技の命中が高い。" },
+        { id: 'hercules', name: "ヘラクレス", type: "昆虫", sprite: "🪲", hp: 120, atk: 26, moves: [5, 0, 4], special: 13, item: 'revive', desc: "昆虫界の王。一撃の重さはトップクラス。" },
+        { id: 'elephant', name: "アフリカゾウ", type: "動物", sprite: "🐘", hp: 180, atk: 18, moves: [0, 3, 4], special: 14, item: 'potion', desc: "地上最大の動物。圧倒的な体力。" },
+        { id: 'smilodon', name: "スミロドン", type: "絶滅動物", sprite: "🐅", hp: 130, atk: 24, moves: [1, 5, 0], special: 15, item: 'charm', desc: "氷河期の捕食者。クリティカルが出やすい。" }
+    ];
+
+    const allMoves = [
+        { name: "とっしん", power: 30, accuracy: 95, pp: 15, desc: "全力体当たり！" },
+        { name: "かみくだく", power: 35, accuracy: 90, pp: 10, desc: "強靭なアゴ！" },
+        { name: "ブレス", power: 40, accuracy: 85, pp: 8, desc: "熱い光線！" },
+        { name: "ふみつけ", power: 45, accuracy: 75, pp: 8, desc: "巨大な足！" },
+        { name: "ほうこう", power: 25, accuracy: 100, pp: 12, desc: "大声で威嚇！" },
+        { name: "ハサミうち", power: 35, accuracy: 85, pp: 10, desc: "強力な挟撃！" },
+        { name: "しんそく", power: 25, accuracy: 100, pp: 15, desc: "必ず先制？" }, // システム上班映なしだが設定
+        { name: "きあいため", power: 0, accuracy: 100, pp: 5, isBuff: true, desc: "攻撃力UP！" },
+        // 必殺技
+        { name: "神龍の雷", power: 65, accuracy: 85, pp: 3, isSpecial: true, desc: "天から雷を落とす！" },
+        { name: "百鬼夜行", power: 60, accuracy: 90, pp: 3, isSpecial: true, desc: "妖魔の軍勢！" },
+        { name: "王者の咆哮", power: 70, accuracy: 80, pp: 2, isSpecial: true, desc: "すべてを震わせる！" },
+        { name: "海龍の大渦", power: 65, accuracy: 90, pp: 3, isSpecial: true, desc: "飲み込む渦！" },
+        { name: "彗星の突き", power: 65, accuracy: 85, pp: 3, isSpecial: true, desc: "一瞬の刺突！" },
+        { name: "剛腕の一撃", power: 80, accuracy: 70, pp: 2, isSpecial: true, desc: "一撃必殺の拳！" },
+        { name: "大地揺らし", power: 55, accuracy: 100, pp: 4, isSpecial: true, desc: "地響きを起こす！" },
+        { name: "氷牙の襲撃", power: 60, accuracy: 85, pp: 3, isSpecial: true, desc: "凍てつく牙！" }
+    ];
+
+    function addLog(msg, isCommentary = false, soundType = null) {
+        const p = document.createElement('p');
+        p.textContent = (isCommentary ? "🎤 " : "▶ ") + msg;
+        if (isCommentary) p.className = "text-blue-700 italic text-sm";
+        const log = document.getElementById('log');
+        log.appendChild(p);
+        log.scrollTop = log.scrollHeight;
+        if (soundType) sound.playSe(soundType);
+    }
+
+    function playCommentary(type = 'generic') {
+        const pool = [
+            "手に汗にぎる 展開だ！", "観客も 大こうふん！", "次の 一手が 勝負を わける！", "歴史に のこる 名勝負だ！",
+            "すさまじい プレッシャーだ！", "両者、譲らない！"
+        ];
+        addLog(pool[Math.floor(Math.random() * pool.length)], true);
+    }
+
+    function updateHP(target) {
+        const percent = Math.max(0, (target.hp / target.maxHp) * 100);
+        target.hpBar.style.width = percent + '%';
+        target.hpText.textContent = `${Math.floor(target.hp)} / ${target.maxHp}`;
+        target.hpBar.className = `hp-bar-fill ${percent < 25 ? 'danger' : (percent < 50 ? 'warning' : '')}`;
+    }
+
+    function updateItemDisplay(target, elementId) {
+        const itemInfo = items[target.itemData];
+        const el = document.getElementById(elementId);
+        if (target.itemUsed) {
+            el.textContent = "";
+        } else {
+            el.textContent = `${itemInfo.icon}${itemInfo.name}`;
+        }
+    }
+
+    function initSelection() {
+        const grid = document.getElementById('selection-grid');
+        grid.innerHTML = '';
+        mastersData.forEach(char => {
+            const specialMove = allMoves[char.special];
+            const item = items[char.item];
+            const btn = document.createElement('div');
+            btn.className = "char-card flex items-center p-3 text-white shadow-xl";
+            btn.onclick = () => {
+                sound.playSe('select');
+                startTournament(char.id);
+            };
+            btn.innerHTML = `
+                <span class="text-5xl mr-4">${char.sprite}</span>
+                <div class="flex-grow">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-lg font-bold">${char.name}</span>
+                        <span class="text-[10px] bg-slate-600 px-2 py-0.5 rounded">${char.type}</span>
+                    </div>
+                    <div class="text-[10px] font-bold text-yellow-400">必殺：${specialMove.name}</div>
+                    <div class="text-[10px] text-purple-300">持物：${item.name}</div>
+                    <p class="text-[9px] text-slate-300 mt-1 leading-tight">${char.desc}</p>
+                </div>
+            `;
+            grid.appendChild(btn);
+        });
+    }
+
+    function applyWeather() {
+        currentWeather = weatherList[Math.floor(Math.random() * weatherList.length)];
+        const banner = document.getElementById('weather-banner');
+        banner.textContent = `天候：${currentWeather.name}`;
+        banner.className = `weather-banner ${currentWeather.color}`;
+        document.getElementById('weather-overlay').style.backgroundColor = currentWeather.overlay;
+        addLog(`あたりは 【${currentWeather.name}】 に なった！`);
+        addLog(currentWeather.desc, true);
+    }
+
+    function startTournament(playerId) {
+        sound.init(); // AudioContext開始
+        sound.playBgm();
+
+        const pData = mastersData.find(c => c.id === playerId);
+        const moveSet = [...pData.moves, pData.special].map(idx => ({ ...allMoves[idx], currentPP: allMoves[idx].pp }));
+
+        player = { 
+            ...pData, maxHp: pData.hp, hp: pData.hp, atkMod: 1.0, moveSet, itemData: pData.item, itemUsed: false,
+            spriteImg: document.getElementById('player-sprite'), 
+            hpBar: document.getElementById('player-hp-bar'), 
+            hpText: document.getElementById('player-hp-text') 
+        };
+        document.getElementById('player-name-display').textContent = player.name;
+        document.getElementById('player-type-display').textContent = player.type;
+        player.spriteImg.textContent = player.sprite;
+
+        tournamentOpponents = mastersData.filter(c => c.id !== playerId).sort(() => Math.random() - 0.5);
+        currentRound = 0;
+        setupNextMatch();
+
+        document.getElementById('selection-screen').style.display = 'none';
+        document.getElementById('battle-screen').style.display = 'block';
+        document.getElementById('ui-box').style.display = 'flex';
+        addLog(`最強王トーナメント 開幕！`, false, 'start');
+    }
+
+    function setupNextMatch() {
+        if (currentRound >= tournamentOpponents.length) return;
+        
+        const eData = tournamentOpponents[currentRound];
+        const eMoveSet = [...eData.moves, eData.special].map(idx => ({ ...allMoves[idx] }));
+        
+        enemy = { 
+            ...eData, maxHp: eData.hp, hp: eData.hp, atkMod: 1.0, moveSet: eMoveSet, itemData: eData.item, itemUsed: false,
+            spriteImg: document.getElementById('enemy-sprite'), 
+            hpBar: document.getElementById('enemy-hp-bar'), 
+            hpText: document.getElementById('enemy-hp-text') 
+        };
+        
+        document.getElementById('enemy-name-display').textContent = enemy.name;
+        document.getElementById('enemy-type-display').textContent = enemy.type;
+        enemy.spriteImg.textContent = enemy.sprite;
+        enemy.spriteImg.style.opacity = "1";
+
+        player.hp = player.maxHp;
+        player.atkMod = 1.0;
+        player.itemUsed = false; // アイテム復活
+        player.moveSet.forEach(m => m.currentPP = m.pp);
+
+        document.getElementById('tournament-info').textContent = `${currentRound + 1} / ${tournamentOpponents.length}回戦`;
+        
+        updateHP(player); updateHP(enemy);
+        updateItemDisplay(player, 'player-item-display');
+        updateItemDisplay(enemy, 'enemy-item-display');
+        
+        applyWeather();
+        updateControls();
+        addLog(`第 ${currentRound + 1} 試合！ 相手は ${enemy.name} だ！`);
+    }
+
+    function updateControls() {
+        const controls = document.getElementById('controls');
+        controls.innerHTML = '';
+        
+        player.moveSet.forEach((move, index) => {
+            const b = document.createElement('button');
+            const isSpecial = move.isSpecial;
+            const ppColor = move.currentPP === 0 ? 'text-red-500' : (move.currentPP <= 2 ? 'text-orange-500' : 'text-slate-500');
+            const accColor = move.accuracy < 80 ? 'text-red-600' : (move.accuracy < 90 ? 'text-orange-600' : 'text-blue-600');
+
+            let displayPower = move.power;
+            let weatherStyle = "";
+            if (player.type === currentWeather.bonus) {
+                displayPower = Math.floor(displayPower * 1.3);
+                weatherStyle = "text-orange-500 font-black";
+            } else if (player.type === currentWeather.penalty) {
+                displayPower = Math.floor(displayPower * 0.7);
+                weatherStyle = "text-blue-500 font-black";
+            }
+
+            b.className = `action-button border-2 border-slate-700 rounded-lg font-bold shadow-md ${isSpecial ? 'special-move-btn' : 'bg-white text-black'}`;
+            b.disabled = move.currentPP <= 0;
+            
+            b.innerHTML = `
+                <div class="flex justify-between items-start w-full leading-none mb-1">
+                    <span class="text-[13px] font-bold">${isSpecial ? '★' : ''}${move.name}</span>
+                    <span class="text-[10px] ${ppColor}">PP ${move.currentPP}/${move.pp}</span>
+                </div>
+                <div class="text-[9px] opacity-75 text-left mb-1 line-clamp-1">${move.desc}</div>
+                <div class="flex justify-between items-center w-full border-t border-slate-200 pt-1 mt-auto">
+                    <span class="text-[10px] italic ${weatherStyle}">威力:${displayPower || '--'}</span>
+                    <span class="text-[10px] font-bold ${accColor}">命中:${move.accuracy}%</span>
+                </div>
+            `;
+            b.onclick = () => handleMove(index);
+            controls.appendChild(b);
+        });
+    }
+
+    async function handleMove(moveIdx) {
+        if (isBusy) return;
+        isBusy = true;
+        
+        sound.playSe('select');
+        const move = player.moveSet[moveIdx];
+        move.currentPP--;
+        updateControls();
+
+        await executeTurn(player, enemy, move, 'player');
+        
+        if (enemy.hp > 0) {
+            await new Promise(r => setTimeout(r, 800));
+            const eMove = enemy.moveSet[Math.floor(Math.random() * enemy.moveSet.length)];
+            await executeTurn(enemy, player, eMove, 'enemy');
+        }
+        
+        // ターン終了イベント
+        if (player.hp > 0 && enemy.hp > 0) {
+            await triggerRandomEvent();
+        }
+
+        await checkGameEnd();
+        isBusy = false;
+    }
+
+    // アイテムチェック
+    function checkItem(user) {
+        if (!user.itemUsed && items[user.itemData].effect(user)) {
+            user.itemUsed = true;
+            updateHP(user);
+            updateItemDisplay(user, user === player ? 'player-item-display' : 'enemy-item-display');
+        }
+    }
+
+    async function executeTurn(attacker, defender, move, role) {
+        addLog(`${attacker.name} の ${move.name}！`);
+        attacker.spriteImg.classList.add(role === 'player' ? 'attack-bounce-player' : 'attack-bounce-enemy');
+        await new Promise(r => setTimeout(r, 300));
+        attacker.spriteImg.classList.remove(role === 'player' ? 'attack-bounce-player' : 'attack-bounce-enemy');
+
+        if (Math.random() * 100 > move.accuracy) { 
+            addLog("攻撃は はずれた！"); 
+            return; 
+        }
+        
+        if (move.isBuff) { 
+            attacker.atkMod += 0.5; 
+            sound.playSe('heal'); // バフ音
+            addLog(`${attacker.name} の 攻撃力が 大幅に 上がった！`); 
+            return; 
+        }
+
+        // アイテム(攻撃時)
+        if (items[attacker.itemData].name === "ちからの護符") checkItem(attacker);
+
+        let damage = Math.floor(move.power * (attacker.atk / 8) * attacker.atkMod / 4);
+        
+        // 天候補正
+        if (attacker.type === currentWeather.bonus) {
+            damage = Math.floor(damage * 1.3);
+            addLog(`【${currentWeather.name}】で 威力が あがっている！`);
+        } else if (attacker.type === currentWeather.penalty) {
+            damage = Math.floor(damage * 0.7);
+            addLog(`【${currentWeather.name}】で 威力が さがっている...`);
+        }
+
+        let mult = typeChart[attacker.type]?.[defender.type] || 1.0;
+        damage = Math.floor(damage * mult);
+        
+        let isCrit = Math.random() < 0.12;
+        if (isCrit) { damage = Math.floor(damage * 1.5); addLog("きゅうしょに あたった！"); }
+        damage = Math.max(12, damage + Math.floor(Math.random() * 5));
+
+        // アイテム(復活)チェック（ダメージ適用前）
+        if (items[defender.itemData].name === "きあいのハチマキ" && defender.hp > 1 && defender.hp - damage <= 0 && !defender.itemUsed) {
+            defender.itemUsed = true;
+            damage = defender.hp - 1; // HP1残す
+            addLog(`【アイテム】${defender.name}は ハチマキで 持ちこたえた！`, false, 'heal');
+            updateItemDisplay(defender, defender === player ? 'player-item-display' : 'enemy-item-display');
+        }
+
+        defender.hp = Math.max(0, defender.hp - damage);
+        updateHP(defender);
+        defender.spriteImg.classList.add('shake');
+        sound.playSe(move.isSpecial ? 'special' : 'attack');
+        
+        if (mult > 1.2) addLog("こうかは ばつぐんだ！");
+        if (mult < 0.9) addLog("こうかは いまひとつの ようだ...");
+        addLog(`${defender.name} に ${damage} の ダメージ！`);
+        
+        await new Promise(r => setTimeout(r, 200));
+        sound.playSe('damage');
+
+        // アイテム(回復)チェック
+        checkItem(defender);
+
+        await new Promise(r => setTimeout(r, 600));
+        defender.spriteImg.classList.remove('shake');
+    }
+
+    async function triggerRandomEvent() {
+        if (Math.random() < 0.2) { // 20%で発生
+            const events = [
+                { msg: "とつぜんの 突風！ 両者に 10ダメージ！", func: () => { 
+                    player.hp = Math.max(1, player.hp - 10); enemy.hp = Math.max(1, enemy.hp - 10); 
+                    sound.playSe('damage');
+                }},
+                { msg: "観客の 声援が きこえる！ 両者のHPが 20回復！", func: () => { 
+                    player.hp = Math.min(player.maxHp, player.hp + 20); enemy.hp = Math.min(enemy.maxHp, enemy.hp + 20); 
+                    sound.playSe('heal');
+                }},
+                { msg: "フィールドの 調子が 悪い... 両者が ころんだ！", func: () => { /* 何もしない、演出のみ */ }}
+            ];
+            const ev = events[Math.floor(Math.random() * events.length)];
+            addLog(`【イベント】${ev.msg}`, true);
+            ev.func();
+            updateHP(player); updateHP(enemy);
+            await new Promise(r => setTimeout(r, 1000));
+        }
+    }
+
+    async function checkGameEnd() {
+        if (player.hp <= 0) {
+            addLog(`${player.name} は たおれた...`);
+            addLog("トーナメント敗退。最強への道は とざされた。");
+            document.getElementById('controls-wrapper').style.display = 'none';
+            document.getElementById('restart-ctrl').classList.remove('hidden');
+            sound.stopBgm();
+            return;
+        }
+
+        if (enemy.hp <= 0) {
+            addLog(`${enemy.name} を たおした！`);
+            enemy.spriteImg.style.opacity = "0";
+            sound.playSe('win');
+            
+            currentRound++;
+            
+            if (currentRound >= tournamentOpponents.length) {
+                addLog("✨✨ おめでとう！ ✨✨");
+                addLog("すべての 相手を たおし、君が 最強王だ！");
+                document.getElementById('controls-wrapper').style.display = 'none';
+                document.getElementById('restart-ctrl').classList.remove('hidden');
+                document.getElementById('restart-btn').textContent = "栄光を称えてもう一度！";
+                sound.stopBgm();
+            } else {
+                addLog("勝利！ HPとPPが 回復した。");
+                await new Promise(r => setTimeout(r, 1500));
+                setupNextMatch();
+            }
+        }
+    }
+
+    window.onload = initSelection;
+</script>
+
+</body>
+</html>
